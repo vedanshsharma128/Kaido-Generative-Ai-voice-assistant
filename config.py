@@ -1,1 +1,0 @@
-ASSISTANT_NAME = "kaido"

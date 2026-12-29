@@ -1,0 +1,13 @@
+eel
+pywebview
+pyttsx3
+SpeechRecognition
+faster-whisper
+pygame
+pvporcupine
+pyaudio
+pyautogui
+pywhatkit
+ollama
+pycaw
+comtypes

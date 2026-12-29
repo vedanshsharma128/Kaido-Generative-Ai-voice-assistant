@@ -1,4 +1,12 @@
-/envKaido
-/engine/cookies.json
+# Private data: never commit
 contacts.csv
-/engine/__pycache__
+kaido.db
+kaido.db-*
+cookies.json
+notes.txt
+.env
+
+# Environments and caches
+.venv/
+/envKaido
+__pycache__/
