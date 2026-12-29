@@ -35,7 +35,7 @@ _PATTERNS = [
     ("video_call", r"(?:make (?:a )?)?video call(?: to)? (?P<name>.+?)(?: on (?:whatsapp|mobile))?"),
     ("youtube", r"play (?P<term>.+?) on youtube"),
     ("open", r"open (?:the |my )?(?P<name>.+)"),
-    ("screenshot", r"(?:take|capture) (?:a )?screenshot"),
+    ("screenshot", r"(?:take|capture) (?:a )?screen ?shot"),
     ("time", r"(?:what time is it|what(?: is|'s) the (?:current )?time|(?:tell me )?(?:the )?current time)(?: now)?"),
     ("note", r"take (?:a )?note"),
     ("shutdown", r"(?:shut ?down|power off|turn off)(?: (?:the|my|this))? (?:system|computer|pc|laptop)"),

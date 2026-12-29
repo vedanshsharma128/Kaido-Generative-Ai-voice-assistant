@@ -1,5 +1,4 @@
 import ctypes
-import io
 import os
 import subprocess
 from datetime import datetime
@@ -8,19 +7,8 @@ import eel
 import pyttsx3
 import speech_recognition as sr
 
-from engine import intents, tools
-from engine.config import MIC_DEVICE_INDEX, NOTES_PATH, SPEECH_LANG, WHISPER_MODEL
-
-_whisper_model = None
-
-
-def _get_whisper_model():
-    global _whisper_model
-    if _whisper_model is None:
-        from faster_whisper import WhisperModel
-        _whisper_model = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8")
-    return _whisper_model
-
+from engine import intents, stt, tools
+from engine.config import MIC_DEVICE_INDEX, NOTES_PATH, SPEECH_LANG
 
 #used to speak and display message
 def speak(text):
@@ -50,23 +38,16 @@ def takecommand():
 
     try:
         with sr.Microphone(device_index=MIC_DEVICE_INDEX) as source:
+            eel.DisplayMessage('one moment....')
+            r.adjust_for_ambient_noise(source, duration=0.6)
             print('listening....')
             eel.DisplayMessage('listening....')
-            r.adjust_for_ambient_noise(source, duration=0.8)
             audio = r.listen(source, timeout=8, phrase_time_limit=12)
 
         print('recognizing')
         eel.DisplayMessage('recognizing....')
         try:
-            model = _get_whisper_model()
-            wav_bytes = audio.get_wav_data(convert_rate=16000, convert_width=2)
-            segments, _ = model.transcribe(
-                io.BytesIO(wav_bytes),
-                beam_size=5,
-                language="en",
-                vad_filter=True,
-            )
-            query = " ".join(seg.text.strip() for seg in segments).strip()
+            query = stt.transcribe(audio.get_wav_data(convert_rate=16000, convert_width=2))
         except Exception as whisper_err:
             print(f"Local Whisper fallback to Google STT: {whisper_err}")
             query = r.recognize_google(audio, language=SPEECH_LANG)

@@ -10,6 +10,7 @@ import eel
 import webview
 
 import engine.command  # noqa: F401  (registers the exposed functions)
+from engine import stt
 from engine.config import ADB_ENABLED, BASE_DIR
 from engine.db import init_db
 from engine.features import playAssistantSound
@@ -54,6 +55,8 @@ def _connect_phone():
 
 def start():
     init_db()
+    # Load the speech model now, so the first voice command is not slow.
+    threading.Thread(target=stt.load_model, daemon=True).start()
     eel.init(os.path.join(BASE_DIR, "www"))
 
     @eel.expose

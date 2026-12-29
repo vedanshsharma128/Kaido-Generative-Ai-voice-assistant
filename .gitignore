@@ -4,6 +4,7 @@ kaido.db
 kaido.db-*
 cookies.json
 notes.txt
+voice_samples/
 .env
 
 # Environments and caches
