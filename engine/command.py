@@ -8,7 +8,7 @@ import eel
 import pyttsx3
 import speech_recognition as sr
 
-from engine import intents
+from engine import intents, tools
 from engine.config import MIC_DEVICE_INDEX, NOTES_PATH, SPEECH_LANG, WHISPER_MODEL
 
 _whisper_model = None
@@ -139,6 +139,8 @@ def run_command(query):
         speak("Screenshot taken")
     elif intent == "time":
         speak(f"The current time is {datetime.now().strftime('%I:%M %p')}")
+    elif intent == "battery":
+        speak(tools.battery())
     elif intent == "note":
         take_note()
     elif intent == "shutdown":

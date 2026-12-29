@@ -6,25 +6,19 @@ import webbrowser
 from urllib.parse import quote
 
 import eel
-import ollama
 import pyautogui
 
-from engine import db, intents, phone
+from engine import agent, db, intents, phone
 from engine.command import speak
-from engine.config import (
-    ASSISTANT_NAME,
-    BASE_DIR,
-    OLLAMA_MODEL,
-    OLLAMA_NUM_GPU,
-    PICOVOICE_ACCESS_KEY,
-)
-
-_chat_history = []
-_force_cpu = OLLAMA_NUM_GPU == 0
+from engine.config import ASSISTANT_NAME, BASE_DIR, PICOVOICE_ACCESS_KEY
 
 # Characters allowed in an app name that is not in the database. Anything else
 # could be a path or a command.
 _SAFE_APP_NAME = re.compile(r"[a-z0-9][a-z0-9 _-]*")
+# Spoken forms that are not the program's real name.
+_ALIASES = {"note pad": "notepad", "calculator": "calc", "file explorer": "explorer"}
+# These act as soon as they are started, without asking.
+_BLOCKED = {"logoff", "shutdown", "tsdiscon"}
 
 
 @eel.expose
@@ -43,33 +37,39 @@ def playAssistantSound():
         print(f"Audio error: {e}")
 
 
-def openCommand(app_name):
+def open_app(app_name):
+    """Open an app or site. Returns (opened, what happened)."""
     app_name = app_name.strip().lower()
+    app_name = _ALIASES.get(app_name, app_name)
     if not app_name:
-        return
+        return False, "Failed: no app name was given."
+    not_found = False, f"I could not find {app_name}."
 
     try:
         path = db.find_app(app_name)
         url = None if path else db.find_url(app_name)
 
         if path:
-            speak(f"Opening {app_name}")
             os.startfile(path)
         elif url:
-            speak(f"Opening {app_name}")
             webbrowser.open(url)
         elif app_name == "browser":
-            speak("Opening browser")
             webbrowser.open("https://www.google.com")
+        elif app_name in _BLOCKED:
+            return False, f"I will not open {app_name}, because it can end your session."
         elif _SAFE_APP_NAME.fullmatch(app_name):
             # No shell involved: Windows resolves the name or raises OSError.
             os.startfile(app_name)
-            speak(f"Opening {app_name}")
         else:
-            speak(f"I could not find {app_name}")
+            return not_found
     except OSError as e:
         print(f"Open error: {e}")
-        speak(f"I could not find {app_name}")
+        return not_found
+    return True, f"Opened {app_name}."
+
+
+def openCommand(app_name):
+    speak(open_app(app_name)[1])
 
 
 def PlayYoutube(search_term):
@@ -176,81 +176,9 @@ def whatsApp(mobile_no, message, flag, name):
     speak(kaido_message)
 
 
-def _resolve_ollama_model():
-    """Return configured Ollama model, or fall back to the first available local model."""
-    listed = ollama.list()
-    names = [m.model for m in listed.models if m.model]
-    if OLLAMA_MODEL in names or not names:
-        return OLLAMA_MODEL
-    return names[0]
-
-
-def _ollama_error_message(error, model):
-    if isinstance(error, ConnectionError):
-        return "Ollama is not running. Start Ollama and try again."
-    if isinstance(error, ollama.ResponseError):
-        if error.status_code == 404:
-            return f"The model {model} is not installed. Run: ollama pull {model}"
-        return f"Ollama returned an error: {error.error}"
-    return f"The language model request failed: {error}"
-
-
-def _is_gpu_error(error):
-    text = str(error).lower()
-    return isinstance(error, ollama.ResponseError) and (
-        error.status_code == 500 or "cuda" in text or "memory" in text
-    )
-
-
 def chatBot(query):
-    """Send user query to a local Ollama model and speak the response."""
-    global _force_cpu
-    user_input = str(query).strip()
-    if not user_input:
-        return ""
-
-    system_msg = {
-        "role": "system",
-        "content": (
-            f"You are {ASSISTANT_NAME}, a helpful, concise desktop voice assistant. "
-            "Reply in clear plain text suitable for text-to-speech without markdown. "
-            "In this chat you cannot control the computer or any device. If asked to perform "
-            "an action, say you did not do it. Never claim that something was done."
-        ),
-    }
-    messages = [system_msg, *_chat_history[-20:], {"role": "user", "content": user_input}]
-
-    model = OLLAMA_MODEL
-    try:
-        eel.DisplayMessage("Thinking...")
-        model = _resolve_ollama_model()
-
-        def ask():
-            options = {"num_predict": 400}
-            if _force_cpu:
-                options["num_gpu"] = 0
-            elif OLLAMA_NUM_GPU > 0:
-                options["num_gpu"] = OLLAMA_NUM_GPU
-            return ollama.chat(model=model, messages=messages, options=options, keep_alive="15m")
-
-        try:
-            res = ask()
-        except ollama.ResponseError as e:
-            if _force_cpu or not _is_gpu_error(e):
-                raise
-            print(f"Ollama GPU error, retrying on CPU: {e}")
-            _force_cpu = True
-            res = ask()
-
-        reply = (res.message.content or "").strip()
-        _chat_history.append({"role": "user", "content": user_input})
-        _chat_history.append({"role": "assistant", "content": reply})
-        del _chat_history[:-20]
-        print(reply)
-        speak(reply)
-        return reply
-    except Exception as e:
-        print(f"Ollama error: {e}")
-        error_msg = _ollama_error_message(e, model)
-        speak(error_msg)
-        return error_msg
+    """Hand the request to the agent and speak its reply."""
+    reply = agent.run(str(query).strip())
+    print(reply)
+    speak(reply)
+    return reply

@@ -5,7 +5,7 @@ DB_PATH = os.path.join(BASE_DIR, "kaido.db")
 NOTES_PATH = os.path.join(BASE_DIR, "notes.txt")
 
 ASSISTANT_NAME = "kaido"
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5-coder:7b")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
 # -1 lets Ollama decide how many layers go on the GPU; 0 forces CPU.
 OLLAMA_NUM_GPU = int(os.getenv("OLLAMA_NUM_GPU", "-1"))
 PICOVOICE_ACCESS_KEY = os.getenv("PICOVOICE_ACCESS_KEY", "")

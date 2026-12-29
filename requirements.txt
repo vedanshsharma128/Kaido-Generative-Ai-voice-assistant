@@ -11,3 +11,4 @@ pywhatkit
 ollama
 pycaw
 comtypes
+psutil

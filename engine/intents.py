@@ -27,6 +27,8 @@ _SOUND = _OWNER + r"(?:volume|system|sound|audio|speakers?|device|laptop|compute
 _VOLUME = _OWNER + r"(?:(?:system|device|laptop|computer|pc) )?(?:volume|sound)"
 _CHANGE = r"(?:set|put|keep|change|make|reduce|lower|decrease|increase|raise|turn)(?: down| up)?"
 
+_COMPOUND = re.compile(r"(?:\band\b|\bthen\b|,)")
+
 _PATTERNS = [
     ("message", r"send (?:a |an )?(?:whatsapp )?(?:message|sms)(?: to)? (?P<name>.+?)(?: on (?:whatsapp|mobile))?"),
     ("phone_call", r"(?:make (?:a )?)?phone call(?: to)? (?P<name>.+?)(?: on (?:whatsapp|mobile))?"),
@@ -46,6 +48,20 @@ _PATTERNS = [
 _COMPILED = [(name, re.compile(pattern)) for name, pattern in _PATTERNS]
 
 
+# Battery questions come in too many forms to list, so match on the subject and
+# rule out advice questions, other devices and multi-step requests.
+_BATTERY = re.compile(r"\b(?:battery|charge (?:left|remaining|do i have)|much charge)\b")
+_NOT_BATTERY_STATUS = re.compile(
+    r"\b(?:how (?:do|to|can|should|does)|why|replace|improve|save|saving|extend|drain\w*|health|"
+    r"buy|car|phone|mobile|and|then|note|remember|search|youtube|open|play)\b"
+)
+
+
+def is_battery_question(cleaned):
+    return (len(cleaned.split()) <= 14 and bool(_BATTERY.search(cleaned))
+            and not _NOT_BATTERY_STATUS.search(cleaned))
+
+
 def normalize(text):
     text = " ".join(str(text).lower().split())
     text = _SUFFIX.sub("", text)
@@ -57,8 +73,10 @@ def parse(text):
     cleaned = normalize(text)
     for intent, pattern in _COMPILED:
         match = pattern.fullmatch(cleaned)
-        if match:
+        if match and not (intent in ("open", "youtube") and _COMPOUND.search(cleaned)):
             return intent, match.groupdict()
+    if is_battery_question(cleaned):
+        return "battery", {}
     return "chat", {}
 
 
